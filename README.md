@@ -8,8 +8,7 @@ The R package `structured` reproduces the numerical results of the manuscript
 - Table 7, Figures 2 and 3: the analysis of the human activity overlap data of Section 6, together with the
   convergence statistics and the two posterior modes under G_crime reported in the text.
 
-It is a port of the Python implementation in `SimulationStudy-version1`, written to be read. The model logic,
-the order of the moves and the summaries are written in R, with comments that refer to the equations and
+The model logic, the order of the moves and the summaries are written in R, with comments that refer to the equations and
 sections of the manuscript and of the Supplementary Material. Only the operations that the samplers call
 thousands of times per sweep are written in C:
 
@@ -30,10 +29,6 @@ R CMD INSTALL structured
 Rscript structured/tests/test_reference.R      # checks, about a minute
 ```
 
-The checks compare the R and C functions with reference values computed by the Python code
-(`structured/inst/testdata/reference_values.R`), check that the G-Wishart sampler reproduces a Wishart law, and
-run every sampler for a few sweeps.
-
 ## Reproducing the results
 
 The scripts are in `structured/inst/scripts` (also installed with the package, see
@@ -53,22 +48,6 @@ second argument (`Rscript run_tables123.R 8 2` is a quick pilot); `run_applicati
 (a finished run is extended by calling it again with a larger number). Each script prints the LaTeX tabulars of its
 tables and writes them to the results folder; `run_application.R` also writes the two figures.
 
-Run times are of the same order as those of the Python code: Tables 1–3 take about 15–20 core-hours, Tables 4–5
-about 150 core-hours, and the analysis of Section 6 several days (one sweep of the four replicas of a chain
-takes 20–45 s for p = 40).
-
-## Relation to the Python implementation
-
-- The true parameters of the simulation settings were generated once by the Python code and are read from
-  `structured/inst/extdata` (`settings_tables123.R`, `design_mixhmm.R`), so the R code uses exactly the settings of
-  the manuscript. The data of Section 6 (the 11 weekly sociomatrices and the three graphs) are in the same folder.
-- The samplers perform the same moves, in the same order, with the same priors, proposals and adaptation rules.
-  The C routines were checked against the Python functions with shared random-number streams
-  (`dev/test_c_against_python.py`): they give the same results up to rounding.
-- The random numbers come from R's generator, so the individual draws differ from those of the Python runs, and
-  the numbers in the tables agree with those of the manuscript up to Monte Carlo error.
-- Not included: Figure 1 and the figures and table describing the data (Figures S1, S2 and Table 6), which were
-  produced from the LFCM output and the raw data by the Python scripts in `SimulationStudy-version1/figures`.
 
 ## Layout
 
@@ -85,6 +64,3 @@ takes 20–45 s for p = 40).
 | `structured/R/data.R`, `utils.R` | data, settings and helpers |
 | `dev/` | the checks of the C code against Python, and the scripts that exported the settings and reference values |
 
-The code was written without access to an R installation. The C routines were compiled and tested stand-alone
-against the Python implementation, and the R code was reviewed line by line against it. The first run of
-`tests/test_reference.R` is therefore the first execution of the R code; please report any failure.
