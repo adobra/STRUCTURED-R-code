@@ -68,6 +68,27 @@ split_rhat <- function(x) {
   sqrt(((n - 1) / n * W + B / n) / W)
 }
 
+#' Effective sample size of a scalar chain with the initial positive sequence estimator of Geyer (1992) of the
+#' integrated autocorrelation time (autocorrelations by the FFT); NA for a constant chain.
+ess_geyer <- function(x) {
+  x <- as.numeric(x)
+  n <- length(x)
+  if (n < 4 || var(x) == 0) return(NA_real_)
+  x <- x - mean(x)
+  f <- fft(c(x, numeric(n)))
+  r <- Re(fft(f * Conj(f), inverse = TRUE))[seq_len(n)]
+  rho <- r / r[1]
+  s <- 0
+  k <- 1
+  while (k + 1 <= n) {
+    g <- rho[k] + rho[k + 1]
+    if (g <= 0) break
+    s <- s + g
+    k <- k + 2
+  }
+  n / max(-1 + 2 * s, 1e-12)
+}
+
 #' Mean and Monte Carlo standard error, formatted as "0.123 (0.004)".
 mean_se <- function(v, digits = 3) {
   v <- v[is.finite(v)]

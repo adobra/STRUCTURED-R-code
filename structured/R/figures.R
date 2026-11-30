@@ -1,4 +1,4 @@
-# figures.R -- Figures 2 and 3 of the manuscript (base R graphics, gray scale).
+# figures.R -- Figures 2 and 3 of the manuscript (Section 6; base R graphics, gray scale).
 
 #' The traces of the post-burn-in draws of every chain of a model (for the convergence plots).
 app_traces <- function(out_dir, model, burn) {
@@ -17,6 +17,7 @@ figure_convergence <- function(out_dir = "results_application", file = "fig_conv
   tr <- lapply(APP_MODELS, function(m) app_traces(out_dir, m, burn))
   names(tr) <- APP_MODELS
   tr <- tr[lengths(tr) > 0]                              # models without chains are skipped
+  if (length(tr) == 0) { warning("no chain with more than burn + 4 sweeps"); return(invisible(NULL)) }
   models <- names(tr)
   series <- lapply(tr, function(chains) {
     est <- binder_estimate(do.call(rbind, lapply(chains, function(z) z$c)))
@@ -25,6 +26,7 @@ figure_convergence <- function(out_dir = "results_application", file = "fig_conv
   ylim <- list(ARI = range(unlist(lapply(series, function(s) lapply(s$ARI, function(v) cumsum(v) / seq_along(v)))), na.rm = TRUE),
                K = range(unlist(lapply(series, function(s) lapply(s$K, function(v) cumsum(v) / seq_along(v)))), na.rm = TRUE))
   pdf(file, width = 7.2, height = 2.9, family = "serif", pointsize = 8)
+  on.exit(dev.off(), add = TRUE)
   op <- par(mfrow = c(2, 6), mar = c(3.2, 1.2, 1.6, 0.3), oma = c(0, 3, 0, 0), mgp = c(1.8, 0.5, 0), tcl = -0.25)
   title_of <- function(m) {
     pr <- strsplit(m, "_")[[1]]
@@ -44,7 +46,6 @@ figure_convergence <- function(out_dir = "results_application", file = "fig_conv
   }
   mtext(c(expression(K["+"]), "ARI with point estimate"), side = 2, outer = TRUE, at = c(0.25, 0.75), line = 1.5, cex = 0.8)
   par(op)
-  dev.off()
   invisible(file)
 }
 
@@ -80,6 +81,7 @@ figure_cocluster <- function(out_dir = "results_application", file = "fig_coclus
   partitions <- function(model)                          # all the post-burn-in draws of all the chains
     do.call(rbind, lapply(app_traces(out_dir, model, burn), function(z) z$c))
   pdf(file, width = 7.2, height = 2.75, family = "serif", pointsize = 8)
+  on.exit(dev.off(), add = TRUE)
   op <- par(mfrow = c(1, 3), mar = c(0.5, 2, 3.2, 0.5))
   for (g in APP_GRAPHS) {
     Cm <- partitions(paste0("mixture_", g))
@@ -107,6 +109,5 @@ figure_cocluster <- function(out_dir = "results_application", file = "fig_coclus
     title(main = bquote(G[.(g)]), line = 2, font.main = 1)
   }
   par(op)
-  dev.off()
   invisible(file)
 }

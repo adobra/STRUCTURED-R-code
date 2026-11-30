@@ -127,7 +127,7 @@ SEXP C_dlr_sweep(SEXP Phi, SEXP adj, SEXP lik, SEXP beta, SEXP ll_cur, SEXP z, S
     return out;
 }
 
-/* log m(S) of Eq. (16) and, with want_draw, a draw (a, b, m) of the link. */
+/* log m(S) of Eq. (19) and, with want_draw, an exact draw (a, b, m) of the link (Step 5 of Section S4.2). */
 SEXP C_cluster_logmarg(SEXP lam, SEXP W, SEXP n, SEXP beta, SEXP logpm, SEXP prune, SEXP gx, SEXP gw,
                        SEXP want_draw)
 {
@@ -148,6 +148,26 @@ SEXP C_cluster_logmarg(SEXP lam, SEXP W, SEXP n, SEXP beta, SEXP logpm, SEXP pru
     return out;
 }
 
+/* The counters of the exact link draw and of the mode search for m(S) since the last reset (LINK_STATS and
+   MODE_STATS of the Python code): proposals, accepted draws, bound exceedances, the largest excess of a proposal
+   over its bound, the orders whose mode was searched and the fallbacks to the robust mode search. With reset, the
+   counters are set to zero after they are read. */
+SEXP C_sampler_stats(SEXP reset)
+{
+    double l[4], m[2];
+    int rs = asLogical(reset);
+    link_draw_stats(l, rs);
+    mode_search_stats(m, rs);
+    const char *nms[] = {"proposals", "accepted", "exceed", "max_excess", "orders", "fallback", ""};
+    SEXP out = PROTECT(mkNamed(REALSXP, nms));
+    double *o = REAL(out);
+    for (int i = 0; i < 4; i++) o[i] = l[i];
+    o[4] = m[0];
+    o[5] = m[1];
+    UNPROTECT(1);
+    return out;
+}
+
 static const R_CallMethodDef CallEntries[] = {
     {"C_q_matrix", (DL_FUNC) &C_q_matrix, 2},
     {"C_rotated_sq", (DL_FUNC) &C_rotated_sq, 3},
@@ -155,6 +175,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"C_chol_complete", (DL_FUNC) &C_chol_complete, 3},
     {"C_dlr_sweep", (DL_FUNC) &C_dlr_sweep, 12},
     {"C_cluster_logmarg", (DL_FUNC) &C_cluster_logmarg, 9},
+    {"C_sampler_stats", (DL_FUNC) &C_sampler_stats, 1},
     {NULL, NULL, 0}
 };
 

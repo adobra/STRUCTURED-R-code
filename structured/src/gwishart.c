@@ -7,7 +7,7 @@
  *
  * dlr_sweep() is one sweep of the Metropolis-Hastings algorithm of Dobra, Lenkoski and Rodriguez (2011,
  * Section 2.2): every free element is perturbed in turn (normal proposal for phi_ij, normal truncated to
- * (0, Inf) for phi_ii) and the move is accepted with the probability given in Section S2.1 of the
+ * (0, Inf) for phi_ii) and the move is accepted with the probability given in Section S4.1 of the
  * Supplementary Material. The prior of the updated matrix A is Wis_G(delta, z D) expressed in the free
  * Cholesky coordinates, prod_i phi_ii^{delta + v_i - 1} exp(-z tr(A D) / 2), v_i = #{j > i : (i,j) in E}.
  * With fix11 = 1 the element phi_11 = 1 is not updated, so that A stays in S_G = {A : a_11 = 1}.

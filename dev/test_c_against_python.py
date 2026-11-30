@@ -19,8 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = os.path.join(HERE, '..', '..', 'SimulationStudy-version1')
 sys.path.insert(0, PY)
 from structured import graphs as G                                      # noqa: E402
-from structured.linalg import q_matrix, logdetQ_spectral, mat_power     # noqa: E402
-from structured.gwishart import CholGraph, dlr_sweep                    # noqa: E402
+from structured.linalg import q_matrix, logdetQ_spectral, mat_power, simulate_sn  # noqa: E402
+from structured.gwishart import CholGraph, dlr_sweep, rgwishart_akm     # noqa: E402
 from structured import collapsed as C                                   # noqa: E402
 from structured.components import _rotated_sq, StructuredRO, SNInd, MVGGM  # noqa: E402
 
@@ -71,6 +71,14 @@ class Streams:
     def exponential(self, scale=1.0):
         self.ie += 1
         return scale * self.e[self.ie - 1]
+
+    def chisquare(self, df, size=None):
+        # chi-square with 4 degrees of freedom as 2 (E1 + E2), as in the C code (two exponentials per draw)
+        assert df == 4
+        n = 1 if size is None else int(np.prod(size))
+        e = self.e[self.ie:self.ie + 2 * n]; self.ie += 2 * n
+        out = 2.0 * (e[0::2] + e[1::2])
+        return float(out[0]) if size is None else out.reshape(size)
 
     def choice(self, n, p=None, size=None, replace=True):
         assert size is None and p is not None
@@ -143,12 +151,78 @@ for n_obs, beta in ((1, 1.0), (4, 1.0), (4, 0.6), (12, 0.83)):
     val_c = lib.cluster_logmarg(p, D(sp.lam)[1], D(Wn[0])[1], ct.c_double(Wn[1]), ct.c_double(beta), D(cfg.logpm)[1],
                                 ct.c_double(cfg.prune), 13, D(gx)[1], D(gw)[1], 0, draw)
     check(f'log m(S), n = {n_obs}, beta = {beta}', val_c, val_py, tol=1e-7)
+# exact draw of the links by rejection sampling: C and Python fed the same random numbers give the same draws
+lib.link_draw_stats.restype = None
+stats = (ct.c_double * 4)()
+lib.link_draw_stats(stats, 1)
+C.LINK_STATS.update(proposals=0, accepted=0, exceed=0, max_excess=0.0)
+for n_obs, beta, scale in ((1, 1.0, 0.4), (3, 1.0, 0.4), (6, 0.7, 0.4), (20, 1.0, 0.4), (2, 1.0, 1.5)):
+    cfg = C.Config(p)
+    sp = C.Spec(Om, cfg, beta)
+    Xb = np.array([G.pd_precision(adj, rng, scale=scale, random_weights=True) for _ in range(n_obs)])
+    Wn = sp.W(Xb, np.zeros((p, p)))
+    st = Streams(100 + n_obs, n=400_000); st.to_c()
+    d_py, d_c = [], []
+    for _ in range(25):
+        d_py.append(sp.marginal(Wn, want_draw=True, rng=st)[1])
+        draw = (ct.c_double * 3)()
+        lib.cluster_logmarg(p, D(sp.lam)[1], D(Wn[0])[1], ct.c_double(Wn[1]), ct.c_double(beta), D(cfg.logpm)[1],
+                            ct.c_double(cfg.prune), 13, D(gx)[1], D(gw)[1], 1, draw)
+        d_c.append(list(draw))
+    check(f'exact link draws (25), n = {n_obs}, beta = {beta}', np.array(d_c), np.array(d_py, float), tol=1e-7)
+    print(f'      random numbers used: C {c_used()}, Python {[st.iu, st.iz, st.ie]}')
+    if c_used() != [st.iu, st.iz, st.ie]:
+        fails.append(f'link draw counts n = {n_obs}')
+lib.link_draw_stats(stats, 1)
+print(f'      C: {int(stats[0])} proposals, {int(stats[1])} accepted, {int(stats[2])} bound exceedances '
+      f'(largest excess {stats[3]:.3g})')
+if stats[2] > 0:
+    fails.append('link draw: bound exceeded')
+# the counters of the link draw (C_sampler_stats in the R package) equal those of the Python code (LINK_STATS)
+check('counters of the link draw (proposals, accepted, exceedances, largest excess)', np.array(list(stats)),
+      np.array([C.LINK_STATS[k] for k in ('proposals', 'accepted', 'exceed', 'max_excess')], float), tol=1e-12)
+# orders whose Newton iterations do not end at a mode (the fallback search, robust_mode / Spec._robust_mode): small
+# problems as in tests/geweke_collapsed.py (p = 4, path graph, links and data drawn from the prior), until five cases
+lib.mode_search_stats.restype = None
+p4 = 4
+adj4 = np.zeros((p4, p4), int)
+for i in range(p4 - 1):
+    adj4[i, i + 1] = adj4[i + 1, i] = 1
+cfg4 = C.Config(p4)
+r4 = np.random.default_rng(3)
+found = 0
+for trial in range(5000):
+    K4 = rgwishart_akm(adj4, 3.0, r4)
+    Om4 = K4 / K4[0, 0]
+    a4, b4, m4 = r4.exponential(), r4.exponential(), int(r4.integers(1, p4))
+    Xb = simulate_sn(Om4, a4 * np.eye(p4) + b4 * mat_power(Om4, m4), int(r4.integers(1, 6)), r4)
+    sp = C.Spec(Om4, cfg4, 1.0)
+    Wn = sp.W(Xb, np.zeros((p4, p4)))
+    or0, fb0 = C.MODE_STATS['orders'], C.MODE_STATS['fallback']
+    val_py = sp.marginal(Wn)
+    if C.MODE_STATS['fallback'] == fb0:
+        continue
+    cnt_py = np.array([C.MODE_STATS['orders'] - or0, C.MODE_STATS['fallback'] - fb0], float)
+    cnt = (ct.c_double * 2)()
+    lib.mode_search_stats(cnt, 1)
+    draw = (ct.c_double * 3)()
+    val_c = lib.cluster_logmarg(p4, D(sp.lam)[1], D(Wn[0])[1], ct.c_double(Wn[1]), ct.c_double(1.0), D(cfg4.logpm)[1],
+                                ct.c_double(cfg4.prune), 13, D(gx)[1], D(gw)[1], 0, draw)
+    lib.mode_search_stats(cnt, 1)
+    found += 1
+    check(f'log m(S) with the fallback mode search, case {found} (C fallbacks: {int(cnt[1])})', val_c, val_py, tol=1e-7)
+    check(f'counters of the mode search (orders, fallbacks), case {found}', np.array(list(cnt)), cnt_py, tol=1e-12)
+    if found == 5:
+        break
+if found < 5:
+    print(f'  FAIL only {found} cases with the fallback mode search were found')
+    fails.append('fallback cases')
 # distribution of the drawn links: C and Python with independent random numbers (2,000 draws each)
 cfg = C.Config(p)
 sp = C.Spec(Om, cfg, 1.0)
 Xb = np.array([G.pd_precision(adj, rng, scale=0.4, random_weights=True) for _ in range(3)])
 Wn = sp.W(Xb, np.zeros((p, p)))
-st = Streams(11, n=2_000_000); st.to_c()
+st = Streams(11, n=6_000_000); st.to_c()     # about 2,600 normals and exponentials per draw
 dc = []
 for _ in range(2000):
     draw = (ct.c_double * 3)()

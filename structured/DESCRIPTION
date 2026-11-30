@@ -1,7 +1,7 @@
 Package: structured
 Type: Package
 Title: Bayesian Gaussian Mixture Modeling for Symmetric Matrix Variate Data
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: c(
     person("Malcolm Lee", "Wolff", role = "aut"),
     person("Grace S.", "Chiu", role = "aut"),
@@ -11,9 +11,10 @@ Description: R and C code that reproduces the numerical results of the manuscrip
     Modeling for Symmetric Matrix Variate Data" (CSDA-D-26-01358): the symmetric matrix-variate normal law, the
     STRUCTURED-RO and STRUCTURED-FP models and the models they are compared with, the mixture and hidden Markov
     models with a shared precision matrix and an unknown number of components, the simulation study of Section 5
-    and the analysis of the human activity overlap data of Section 6. The operations called most often by the
-    samplers (likelihood evaluations, G-Wishart Metropolis-Hastings sweeps, the numerical integration over the
-    links) are written in C; everything else is written in R.
+    and the analysis of the human activity overlap data of Section 6, including the Bayesian tests of
+    conditional independence (Table 7 and Table S2). The operations called most often by the samplers
+    (likelihood evaluations, G-Wishart Metropolis-Hastings sweeps, the numerical integration over the links and
+    their exact draw) are written in C; everything else is written in R.
 License: GPL (>= 2)
 Depends: R (>= 4.0.0)
 Imports: parallel, stats, graphics, grDevices, utils

@@ -4,8 +4,8 @@
 # vecp(X) lists x_ij, i <= j, row by row: (1,1), (1,2), ..., (1,p), (2,2), ... ; Q = D'(Omega x Upsilon)D
 # is the precision matrix of vecp(X) (Proposition 3.1(a)). When the diagonal of X is not observed, the
 # observed entries o (the off-diagonal part of vecp(X)) are Gaussian with precision matrix
-# P = Q_OO - Q_OD Q_DD^{-1} Q_DO (Eq. 14), and the diagonal d given o is Gaussian with mean
-# mu_D - Q_DD^{-1} Q_DO (o - mu_O) and precision matrix Q_DD (Eq. 15).
+# P = Q_OO - Q_OD Q_DD^{-1} Q_DO (Eq. (17)), and the diagonal d given o is Gaussian with mean
+# mu_D - Q_DD^{-1} Q_DO (o - mu_O) and precision matrix Q_DD (Eq. (18)).
 
 #' Positions of vecp(X) in a p x p matrix: row and column of every coordinate, its linear index in the
 #' matrix, and the positions of the diagonal (dpos) and off-diagonal (opos) coordinates.
@@ -54,7 +54,7 @@ rotated_sq <- function(R, U) {
 }
 
 #' Log-likelihood of n matrices with Omega = U diag(lam) U' and Upsilon = U diag(eta) U', from
-#' W = rotated_sq(residuals, U) (Eqs. 9-10).
+#' W = rotated_sq(residuals, U) (Eqs. (12)-(13)).
 spectral_ll <- function(lam, W, n, eta) {
   if (n == 0) return(0)
   ld <- logdetQ_spectral(lam, eta)
@@ -63,7 +63,7 @@ spectral_ll <- function(lam, W, n, eta) {
   -0.5 * n * p * (p + 1) / 2 * log(2 * pi) + 0.5 * n * ld - 0.5 * sum(lam * (W %*% eta))
 }
 
-#' Precision matrix of the off-diagonal entries (Eq. 14).
+#' Precision matrix of the off-diagonal entries (Eq. (17)).
 poff_from_q <- function(Q, ix) {
   Qoo <- Q[ix$opos, ix$opos]
   Qod <- Q[ix$opos, ix$dpos, drop = FALSE]
@@ -79,14 +79,14 @@ diag_info <- function(Q, ix) {
 }
 
 #' Conditional means E(d_w | o_w) of the diagonals of the matrices X (p x p x n) given the mean M
-#' (Eq. 15); a p x n matrix.
+#' (Eq. (18)); a p x n matrix.
 cond_mean_diag <- function(X, M, info, ix) {
   Roff <- vecp(X, ix)[ix$opos, , drop = FALSE] - M[ix$lin][ix$opos]
   sol <- backsolve(info$R, forwardsolve(t(info$R), info$QDO %*% Roff))   # Q_DD^{-1} Q_DO (o - mu_O)
   diag(M) - sol
 }
 
-#' Draw the diagonals from Eq. (15) at inverse temperature beta: d ~ N(conditional mean, (beta Q_DD)^{-1}).
+#' Draw the diagonals from Eq. (18) at inverse temperature beta: d ~ N(conditional mean, (beta Q_DD)^{-1}).
 draw_diag <- function(dhat, info, beta = 1) {
   p <- nrow(info$R)
   Z <- matrix(rnorm(length(dhat)), p)

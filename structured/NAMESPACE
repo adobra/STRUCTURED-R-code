@@ -1,7 +1,9 @@
 useDynLib(structured, .registration = TRUE)
 import(stats, graphics, grDevices, utils)
-export(run_tables123, tables123, run_mixhmm, tables45, run_application, run_app_chain,
-       summarize_application, summarize_app_model, crime_modes, table_application,
+export(run_tables123, tables123, run_mixhmm, tables45, run_application, run_app_chain, application_progress,
+       sampler_stats,
+       summarize_application, summarize_app_model, crime_modes, table_application, analyze_application,
+       ci_tests, ci_observed_tests, offdiag_identification_check, offdiag_condition, summary45,
        figure_convergence, figure_cocluster,
        run_single, new_component, init_collapsed, sweep_collapsed, collapsed_config,
        simulate_sn, q_matrix, load_sociomatrices, load_graphs, load_settings_tables123, load_design_mixhmm)

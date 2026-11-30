@@ -2,16 +2,16 @@
 #
 #   RO     STRUCTURED-RO, Upsilon = a I + b Omega^m, Omega in S_G with the parameter-expanded G-Wishart
 #          prior (z Omega ~ Wis_G(3, I), omega_11 = 1), a, b ~ Exp(1), p(m) proportional to 0.5^m on
-#          {1, ..., p - 1} (Section 4);
+#          {1, ..., p - 1} (Section 4.2);
 #   FIXED  STRUCTURED-RO with m fixed at its true value (an oracle);
-#   FP     STRUCTURED-FP, Upsilon = sum_{k=0}^{p-1} alpha_k Omega^k with ||alpha|| = 1 (Appendix A.1),
+#   FP     STRUCTURED-FP, Upsilon = sum_{k=0}^{p-1} alpha_k Omega^k with ||alpha|| = 1 (Section S3),
 #          Omega ~ Wis_G(3, I) not normalized;
 #   SNIND  the SN likelihood with Omega in S_G and Upsilon in P_{G_Upsilon} a priori independent;
 #   MVGGM  the matrix-normal likelihood of Dobra, Lenkoski and Rodriguez (2011), same priors as SNIND.
 #
 # A component is an environment holding its parameters, the residuals R = X_w - M of the observations
 # (a p x p x n array, with the diagonals imputed), the untempered log-likelihood ll and the tuning state.
-# comp_update() performs one sweep of the moves of Section S2.1 of the Supplementary Material.
+# comp_update() performs one sweep of the moves of Section S4.1 of the Supplementary Material.
 
 adapt_rate <- function(it) 0.5 / sqrt(it + 1)       # it = 0, 1, ... (sweep index)
 
@@ -133,7 +133,7 @@ ro_log_prior_ab <- function(x, lam) if (x <= 0) -Inf else log(lam) - lam * x
 
 ro_coef <- function(a, b, m) c(a, rep(0, m - 1), b)    # Upsilon = a I + b Omega^m as a polynomial
 
-#' Mode and scale of t = log b under beta ll(m, e^t) + log p(e^t) + t (Laplace approximation, Section S2.1).
+#' Mode and scale of t = log b under beta ll(m, e^t) + log p(e^t) + t (Laplace approximation, Section S4.1).
 ro_laplace <- function(cm, m, beta) {
   f <- function(t) {
     b <- exp(t)
@@ -185,7 +185,7 @@ ro_update <- function(cm, beta, adapt, it) {
   ac <- mh_accept(lr)
   if (ac$ok) { cm$b <- b_new; cm$ll <- ll_new }
   if (adapt) cm$tune$log_sb <- cm$tune$log_sb + rate * (ac$p - 0.3)
-  # (m, b): joint Metropolis-Hastings move (Eq. S.2), m' = m +- 1, b' from the Laplace approximation
+  # (m, b): joint Metropolis-Hastings move (Eq. (S.6)), m' = m +- 1, b' from the Laplace approximation
   if (is.null(cm$m_fixed)) {
     m_new <- cm$m + if (runif(1) < 0.5) 1L else -1L
     if (m_new >= 1 && m_new <= cm$Kmax) {
@@ -236,7 +236,7 @@ ro_scale_move <- function(cm, beta, adapt, rate) {
   if (adapt) cm$tune$log_sc <- cm$tune$log_sc + rate * (pacc - 0.3)
 }
 
-# ---- STRUCTURED-FP (Appendix A.1) ----------------------------------------------------------------------
+# ---- STRUCTURED-FP (Section S3) ----------------------------------------------------------------------
 #' Spherical coordinates: alpha_k = cos(theta_k) prod_{i<k} sin(theta_i), alpha_p = prod sin(theta_i).
 alpha_from_theta <- function(theta) {
   p <- length(theta) + 1

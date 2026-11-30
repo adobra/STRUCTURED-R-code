@@ -7,7 +7,7 @@
  *   gwishart.c  the Cholesky completion of Roverato (2002) and one sweep of the Metropolis-Hastings
  *               algorithm of Dobra, Lenkoski and Rodriguez (2011, Section 2.2) for G-Wishart matrices;
  *   marginal.c  the marginal likelihood m(S) of a component with its link (a, b, m) integrated out
- *               (Eq. 16 of the manuscript), and a draw of the link from its conditional distribution.
+ *               (Eq. (19) of the manuscript), and an exact draw of the link from its conditional distribution.
  * Everything else (model logic, the order of the moves, summaries) is written in R.
  *
  * Conventions: matrices are stored column-major (as in R), so A[i + j * p] is the entry in row i and
@@ -75,5 +75,10 @@ int    dlr_sweep(int p, double *Phi, double *A, const int *adj, const Lik *lik, 
 double cluster_logmarg(int p, const double *lam, const double *W, double n, double beta,
                        const double *logpm, double prune, int ngh, const double *gx, const double *gw,
                        int want_draw, double *draw);
+/* counters since the last reset (LINK_STATS and MODE_STATS of the Python code): out[0..3] = proposals, accepted
+   draws, bound exceedances and the largest excess of a proposal over its bound, of the exact link draw; out[0..1] =
+   orders whose mode was searched and fallbacks to the robust mode search, of m(S). With reset, set them to zero. */
+void   link_draw_stats(double *out, int reset);
+void   mode_search_stats(double *out, int reset);
 
 #endif

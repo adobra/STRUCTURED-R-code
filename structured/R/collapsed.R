@@ -1,28 +1,30 @@
-# collapsed.R -- the sampler of the mixture model and of the hidden Markov model of Section 4
-# (Sections S2.2 and S3 of the Supplementary Material).
+# collapsed.R -- the sampler of the mixture model and of the hidden Markov model (Sections 4.3-4.6 of the
+# manuscript; Sections S4.2 and S5 of the Supplementary Material).
 #
 # Model. N symmetric p x p matrices X_w with unobserved diagonals share the graph G, the precision matrix
 # Omega (z Omega ~ Wis_G(3, I), omega_11 = 1) and the mean M (vecp(M) ~ N(0, tau2 I)). Given its
 # component c_w = l, X_w ~ SN(M, Omega, Upsilon_l) with Upsilon_l = a_l I + b_l Omega^{m_l}, a_l, b_l ~ Exp(1)
 # and p(m_l) proportional to rho^{m_l} on {1, ..., p - 1}. The links (a_l, b_l, m_l) are integrated out
-# numerically (C routine C_cluster_logmarg), the weights or transition probabilities analytically:
-#   mixture  mixture of finite mixtures (Eq. 11), K ~ Poisson(1) | K >= 1, weights ~ Dir(1, ..., 1);
-#   hmm      Eq. (19), K ~ Poisson(1) | K >= 1, rows of the transition matrix ~ Dir(1 + kappa 1{k = l}),
+# numerically (C routine C_cluster_logmarg, Eq. (19)), the weights or transition probabilities analytically:
+#   mixture  mixture of finite mixtures (Eq. (14)), K ~ Poisson(1) | K >= 1, weights ~ Dir(1, ..., 1);
+#   hmm      Eq. (22), K ~ Poisson(1) | K >= 1, rows of the transition matrix ~ Dir(1 + kappa 1{k = l}),
 #            kappa uniform on {0, 1, 2, 5, 10}.
 #
 # The state of a chain is an environment `st` with the partition c (labels 1, ..., K+ in order of first
 # appearance), Omega (and its Cholesky factor Phi), z, M, the completed matrices X, the links theta
 # (a list indexed by the labels), kappa, the inverse temperature beta and the tuning parameters.
 #
-# One sweep (function sweep_collapsed):
-#   1. single-week Gibbs updates of the allocations, links integrated out;
-#   2. eject and absorb moves (Nobile and Fearnside, 2007);
-#   2'. sequentially-allocated merge-split moves (Dahl, 2003) if n_sams > 0;
-#   8. kappa (HMM only);
-#   3. moves on Omega with the links integrated out (spread, scale, joint random walk);
-#   4. the links given the partition;
-#   5. Omega and z given the links (DLR sweep) and three joint rescalings of (Omega, a_l, b_l);
-#   6. the shared mean M;  7. the diagonals.
+# One sweep (function sweep_collapsed), with the step numbers of Sections S4.2 and S5:
+#   Step 1. single-week Gibbs updates of the allocations, links integrated out;
+#   Step 2. eject and absorb moves (Nobile and Fearnside, 2007);
+#   Step 3. sequentially-allocated merge-split moves (Dahl and Newcomb, 2022) if n_sams > 0;
+#   Step 9. kappa (HMM only; Section S5), performed after the moves of the partition;
+#   Step 4. moves on Omega with the links integrated out (spread, scale, joint random walk);
+#   Step 5. the links given the partition, drawn exactly by rejection sampling (C routine);
+#   Step 6. Omega and z given the links (DLR sweep) and three joint rescalings of (Omega, a_l, b_l);
+#   Step 7. the shared mean M (Eq. (15));  Step 8. the diagonals (Eq. (18)).
+# Steps 1-4 integrate the links out and Step 5 draws them from their conditional distribution, so the sweep is
+# a partially collapsed Gibbs sampler (van Dyk and Park, 2008).
 
 KAPPAS <- c(0, 1, 2, 5, 10)
 K_EXTRA <- 60                                   # truncation of the sums over K >= K+ in the partition priors
@@ -42,7 +44,7 @@ collapsed_config <- function(p, alloc = c("mixture", "hmm"), rho = 0.5, tau2 = 1
 # ---- partition priors ----------------------------------------------------------------------------------
 log_pK <- function(K) -1 - lgamma(K + 1) - log(1 - exp(-1))     # Poisson(1) conditioned on K >= 1
 
-#' log p(c) for the mixture of finite mixtures (Eq. 11).
+#' log p(c) for the mixture of finite mixtures (Eq. (14)).
 log_prior_mixture <- function(c, alpha = 1) {
   n_l <- tabulate(canon(c))
   N <- length(c)
@@ -52,7 +54,7 @@ log_prior_mixture <- function(c, alpha = 1) {
   logsumexp(log_pK(K) + lgamma(K + 1) - lgamma(K - Kp + 1) + lgamma(K * alpha) - lgamma(N + K * alpha) + s)
 }
 
-#' log p(c | kappa) for the hidden Markov model (Eq. 19).
+#' log p(c | kappa) for the hidden Markov model (Eq. (22)).
 log_prior_hmm <- function(c, kappa, alpha = 1) {
   c <- canon(c)
   Kp <- max(c)
@@ -77,7 +79,7 @@ log_prior_partition <- function(st, c) {
 #' Eigen-decomposition of Omega used by m(S).
 spec_omega <- function(Omega) eigen_sym(Omega)
 
-#' log m(S) of Eq. (16) for the weeks idx at the eigen-decomposition sp of Omega; with want_draw, also a draw
+#' log m(S) of Eq. (19) for the weeks idx at the eigen-decomposition sp of Omega; with want_draw, also a draw
 #' of the link (a, b, m) of the component.
 log_marginal <- function(st, sp, idx, want_draw = FALSE) {
   cfg <- st$cfg
@@ -85,6 +87,47 @@ log_marginal <- function(st, sp, idx, want_draw = FALSE) {
   W <- rotated_sq(R, sp$vectors)
   .Call(C_cluster_logmarg, sp$values, W, as.double(length(idx)), as.double(st$beta), cfg$logpm,
         as.double(cfg$prune), cfg$gh$x, cfg$gh$w, as.logical(want_draw))
+}
+
+#' The counters of the exact draw of the links and of the mode search for m(S) in src/marginal.c, since the last
+#' reset (the counters LINK_STATS and MODE_STATS of the Python code): link_stats gives the proposals, the accepted
+#' draws, the bound exceedances (a proposal above its bound: the bound is raised and the draw restarted, which makes
+#' that draw approximate) and the largest excess over a bound; mode_stats gives the orders whose mode was searched
+#' and those for which the Newton iterations did not end at a mode and the fallback search was used (Section S4.2,
+#' "Computing m(S)"). With reset = TRUE the counters are set to zero after they are read. They are counters of the
+#' R process: a task resets them when it starts and reads them when it saves its results.
+sampler_stats <- function(reset = FALSE) {
+  v <- .Call(C_sampler_stats, as.logical(reset))
+  list(link_stats = list(proposals = v[["proposals"]], accepted = v[["accepted"]], exceed = v[["exceed"]],
+                         max_excess = v[["max_excess"]]),
+       mode_stats = list(orders = v[["orders"]], fallback = v[["fallback"]]))
+}
+
+#' The counters of two runs together (a chain resumed from its checkpoint): sums, and the larger of the two largest
+#' excesses. a may be NULL.
+add_sampler_stats <- function(a, b) {
+  if (is.null(a) || is.null(a$link_stats)) return(b)
+  la <- a$link_stats; lb <- b$link_stats
+  list(link_stats = list(proposals = la$proposals + lb$proposals, accepted = la$accepted + lb$accepted,
+                         exceed = la$exceed + lb$exceed, max_excess = max(la$max_excess, lb$max_excess)),
+       mode_stats = list(orders = a$mode_stats$orders + b$mode_stats$orders,
+                         fallback = a$mode_stats$fallback + b$mode_stats$fallback))
+}
+
+#' One line on the counters of a list of runs (each with link_stats and mode_stats), as printed by summary45() and
+#' application_progress(): acceptance rate and bound exceedances of the link draw, share of the fallback mode search.
+format_sampler_stats <- function(runs) {
+  ls <- Filter(Negate(is.null), lapply(runs, function(r) r$link_stats))
+  ms <- Filter(Negate(is.null), lapply(runs, function(r) r$mode_stats))
+  if (length(ls) == 0) return("no counters of the link draw in these results (run before they were recorded)")
+  tot <- function(x, k) sum(vapply(x, function(z) as.numeric(z[[k]]), 0))
+  out <- sprintf("link draw: %.0f draws, acceptance %.3f, bound exceedances %.0f (largest excess %.3g)",
+                 tot(ls, "accepted"), tot(ls, "accepted") / max(tot(ls, "proposals"), 1), tot(ls, "exceed"),
+                 max(vapply(ls, function(z) as.numeric(z$max_excess), 0)))
+  if (length(ms) > 0)
+    out <- paste0(out, sprintf("; mode search for m(S): fallback for %.0f of %.0f orders (%.3f%%)", tot(ms, "fallback"),
+                               tot(ms, "orders"), 100 * tot(ms, "fallback") / max(tot(ms, "orders"), 1)))
+  out
 }
 
 #' A function idx -> log m(S) that caches the values while Omega, M and the completed matrices are unchanged.
@@ -127,8 +170,8 @@ init_collapsed <- function(adj, Xobs, c0, cfg) {
   st
 }
 
-# ---- moves 1, 2, 2' and 8: the partition and kappa ---------------------------------------------------------
-#' Move 1: single-week Gibbs updates of the allocations, the links integrated out.
+# ---- Steps 1, 2, 3 and 9: the partition and kappa ---------------------------------------------------------
+#' Step 1: single-week Gibbs updates of the allocations, the links integrated out.
 gibbs_labels <- function(st, marg) {
   N <- length(st$c)
   st$c <- canon(st$c)
@@ -149,7 +192,7 @@ gibbs_labels <- function(st, marg) {
   }
 }
 
-#' Move 2: eject and absorb moves (Nobile and Fearnside, 2007), with the links integrated out.
+#' Step 2: eject and absorb moves (Nobile and Fearnside, 2007), with the links integrated out.
 eject_absorb <- function(st, marg, n_moves = 10, AE = 1) {
   lbeta <- function(x, y) lgamma(x) + lgamma(y) - lgamma(x + y)
   p_eject <- function(K) if (K == 1) 1 else 0.5
@@ -191,7 +234,7 @@ eject_absorb <- function(st, marg, n_moves = 10, AE = 1) {
   }
 }
 
-#' Move 2': sequentially-allocated merge-split moves (Dahl, 2003). Two weeks i != j are chosen. If they are in
+#' Step 3: sequentially-allocated merge-split moves (Dahl and Newcomb, 2022). Two weeks i != j are chosen. If they are in
 #' the same component S, a split is proposed: i and j start two new components and the other weeks of S, in
 #' random order, join that of i or of j with probabilities proportional to m(S_i + k)/m(S_i) and
 #' m(S_j + k)/m(S_j). Otherwise the merge of their components is proposed. The acceptance ratio uses the
@@ -242,14 +285,14 @@ sams_split_merge <- function(st, marg, n_moves = 5) {
   }
 }
 
-#' Move 8: kappa from its discrete full conditional (HMM).
+#' Step 9 (Section S5): kappa from its discrete full conditional (HMM).
 update_kappa <- function(st) {
   lk <- vapply(KAPPAS, function(k) log_prior_hmm(st$c, k, st$cfg$alpha), 0)
   st$kappa <- KAPPAS[sample_log_weights(lk)]
 }
 
-# ---- move 3: Omega with the links integrated out ---------------------------------------------------------
-#' Spread, scale and joint random-walk moves of Omega with the links integrated out (Section S2.2).
+# ---- Step 4: Omega with the links integrated out ---------------------------------------------------------
+#' Spread, scale and joint random-walk moves of Omega with the links integrated out (Step 4 of Section S4.2).
 collapsed_omega_moves <- function(st, marg) {
   cfg <- st$cfg
   p <- cfg$p
@@ -303,7 +346,7 @@ collapsed_omega_moves <- function(st, marg) {
   }
 }
 
-# ---- move 4: the links given the partition ------------------------------------------------------------------
+# ---- Step 5: the links given the partition ------------------------------------------------------------------
 draw_links <- function(st) {
   sp <- spec_omega(st$Omega)
   labs <- sort(unique(st$c))
@@ -313,7 +356,7 @@ draw_links <- function(st) {
   })
 }
 
-# ---- move 5: Omega and z given the links; rescaling ------------------------------------------------------------
+# ---- Step 6: Omega and z given the links; rescaling ------------------------------------------------------------
 #' The groups of completed matrices of the components, for the spectral likelihood (C routines).
 link_groups <- function(st, theta = st$theta) {
   lapply(seq_along(theta), function(l) {
@@ -366,7 +409,7 @@ scale_move <- function(st, log_s = log(0.05)) {
   FALSE
 }
 
-# ---- moves 6 and 7: the mean and the diagonals -------------------------------------------------------------
+# ---- Steps 7 and 8: the mean and the diagonals -------------------------------------------------------------
 link_q <- function(st, th) q_matrix(st$Omega, th$a * diag(st$cfg$p) + th$b * mat_power(st$Omega, th$m))
 
 draw_shared_mean <- function(st) {

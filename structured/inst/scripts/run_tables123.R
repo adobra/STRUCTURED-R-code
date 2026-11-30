@@ -1,4 +1,4 @@
-# Tables 1-3 of the manuscript (single-component simulations, Section 5).
+# Tables 1-3 of the manuscript (single-component simulations, Sections 5.2-5.4).
 #   Rscript run_tables123.R [cores] [replications] [output folder]
 # About 4,150 tasks (20 settings x 4-5 methods x 50 replications), 6,000 sweeps each. Finished tasks are
 # skipped, so the script can be stopped and restarted. A pilot run: Rscript run_tables123.R 8 2

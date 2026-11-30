@@ -1,4 +1,4 @@
-# data.R -- the data of Section 2 and the settings of the simulation study of Section 5.
+# data.R -- the data of Section 2 of the manuscript and the settings of the simulation study of Section 5.
 #
 # inst/extdata/sociomatrices/lfcm_weekXX.csv  the 11 weekly LFCM sociomatrices of the 40 individuals
 #                                             (files week02-week12 are weeks 1-11 of the manuscript)

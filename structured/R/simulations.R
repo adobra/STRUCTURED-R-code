@@ -1,13 +1,15 @@
-# simulations.R -- the simulation study of Section 5.
+# simulations.R -- the simulation study of Section 5 of the manuscript.
 #
-# Tables 1-3 (single component, run_tables123): 20 settings (truth3_*, size3_*, graph3_*) with the true
+# Tables 1-3 (single component, Sections 5.2-5.4, run_tables123): 20 settings (truth3_*, size3_*, graph3_*) with the true
 #   parameters of inst/extdata/settings_tables123.R; 50 replications per setting; in every replication the
 #   N matrices are drawn from SN(M, Omega, Upsilon), their diagonals deleted, and every method is fitted to
 #   the same data with 2,000 burn-in sweeps and 4,000 kept sweeps. Reported: the relative error of the
-#   posterior mean of P (Eq. 14) and P(m = m0 | D) for STRUCTURED-RO.
-# Tables 4-5 (mixture and hidden Markov model, run_mixhmm): p = 10, four components with links
+#   posterior mean of P (Eq. (17)) and P(m = m0 | D) for STRUCTURED-RO.
+# Tables 4-5 (mixture and hidden Markov model, Sections 5.5-5.6, run_mixhmm): p = 10, four components with links
 #   (0.5, 0.25, 1), (2, 1, 2), (0, 0.25, 4), (0.5, 4, 7) sharing Omega and M; 20 replications per setting;
-#   chains of 2,000 sweeps (the second half used), from several starting points.
+#   chains of 2,000 sweeps (the second half used), from three starting points for the mixture (one component,
+#   every observation in its own component, the true partition) and two for the HMM; summary45() prints the
+#   numbers quoted in the text of Sections 5.5 and 5.6.
 #
 # Every task writes its own result file (RDS) and is skipped if the file exists, so a run can be stopped
 # and restarted. The tasks run in parallel with parallel::mclapply.
@@ -184,6 +186,7 @@ run_mixhmm_task <- function(sid, rep, start, out_dir, sweeps = 2000, adapt = 500
   c0 <- switch(start, one = rep(1, N), singletons = seq_len(N), truth = truth)
   cfg <- collapsed_config(design$p, s$kind)
   t0 <- proc.time()[["elapsed"]]
+  sampler_stats(reset = TRUE)                     # counters of the exact link draw and of the mode search for m(S)
   st <- init_collapsed(design$adj, dat$X, c0, cfg)
   hist <- vector("list", sweeps)
   for (it in 0:(sweeps - 1)) {
@@ -194,6 +197,8 @@ run_mixhmm_task <- function(sid, rep, start, out_dir, sweeps = 2000, adapt = 500
                            b = vapply(th, function(t) t$b, 0), kappa = st$kappa,
                            lam = eigen_sym(st$Omega)$values)
   }
+  seconds <- proc.time()[["elapsed"]] - t0
+  ss <- sampler_stats()
   tail <- hist[(sweeps %/% 2 + 1):sweeps]
   Ks <- vapply(tail, function(h) h$K, 0)
   cc <- t(vapply(tail, function(h) as.numeric(h$c), numeric(N)))
@@ -205,7 +210,9 @@ run_mixhmm_task <- function(sid, rep, start, out_dir, sweeps = 2000, adapt = 500
     idx <- truth == k
     list(link = lk, P_m_true = mean(Mw[, idx] == lk[["m"]]), mean_a = mean(Aw[, idx]), mean_b = mean(Bw[, idx]))
   })
-  res <- list(setting = sid, rep = rep, start = start, kind = s$kind, N = N, seconds = proc.time()[["elapsed"]] - t0,
+  res <- list(setting = sid, rep = rep, start = start, kind = s$kind, N = N, seconds = seconds,
+              sec_per_sweep = seconds / sweeps, link_draw = "rejection", link_stats = ss$link_stats,
+              mode_stats = ss$mode_stats,
               P_K = table(Ks) / length(Ks), P_K4 = mean(Ks == 4), ari = mean(vapply(tail, function(h) h$ari, 0)),
               cocluster = cocluster(cc), components = comps,
               lam_post_mean = colMeans(t(vapply(tail, function(h) h$lam, numeric(design$p)))),
@@ -270,4 +277,55 @@ tables45 <- function(out_dir = "results_mixhmm") {
   }
   t5 <- paste(c(L, "\\bottomrule", "\\end{tabular}"), collapse = "\n")
   list(table4 = t4, table5 = t5)
+}
+
+#' The numbers quoted in the text of Sections 5.5 and 5.6, by setting: the mean ARI and the lowest ARI of a
+#' single chain, the posterior mass of K+ on 4 and on 5 components, the largest number of sweeps a chain needed
+#' to reach four components, the number of replications in which the co-clustering matrices of the chains from
+#' different starting points differ by more than 0.2 (mixture) or 0.1 (HMM), the posterior probability of the
+#' true order and the posterior means of (a, b) by true component, and P(kappa >= 5 | D) for the HMM; and, by
+#' setting and over all the settings, the cost per sweep, the acceptance rate and the bound exceedances of the
+#' exact draw of the links, and the share of the orders whose mode search for m(S) needed the fallback search
+#' (Section S4.2 of the Supplementary Material).
+summary45 <- function(out_dir = "results_mixhmm") {
+  all_runs <- list()
+  for (sid in names(MIXHMM_SETTINGS)) {
+    files <- list.files(file.path(out_dir, sid), pattern = "^rep_.*\\.rds$", full.names = TRUE)
+    if (length(files) == 0) next
+    rs <- lapply(files, readRDS)
+    s <- MIXHMM_SETTINGS[[sid]]
+    ari <- vapply(rs, function(r) r$ari, 0)
+    pk <- function(r, k) { v <- r$P_K[as.character(k)]; if (is.na(v)) 0 else as.numeric(v) }
+    first <- vapply(rs, function(r) as.numeric(r$first_sweep_K4), 0)
+    reps <- vapply(rs, function(r) r$rep, 0)
+    thr <- if (s$kind == "mixture") 0.2 else 0.1
+    diffs <- vapply(split(rs, reps), function(g) {
+      if (length(g) < 2) return(NA_real_)
+      d <- 0
+      for (i in 1:(length(g) - 1)) for (j in (i + 1):length(g)) d <- max(d, abs(g[[i]]$cocluster - g[[j]]$cocluster))
+      d
+    }, 0)
+    all_runs <- c(all_runs, rs)
+    sps <- vapply(rs, function(r) if (is.null(r$sec_per_sweep)) NA_real_ else r$sec_per_sweep, 0)
+    cat(sprintf("\n%s: %d chains, %d replications%s\n", sid, length(rs), length(unique(reps)),
+                if (all(is.na(sps))) "" else
+                  sprintf(", %.2f s per sweep (median over the chains)", median(sps, na.rm = TRUE))))
+    cat("  ", format_sampler_stats(rs), "\n", sep = "")
+    cat(sprintf("  ARI: mean %.3f, lowest of a single chain %.3f; P(K+ = 4) %.3f, P(K+ = 5) %.3f (means over the chains)\n",
+                mean(ari), min(ari), mean(vapply(rs, pk, 0, k = 4)), mean(vapply(rs, pk, 0, k = 5))))
+    cat(sprintf("  first sweep with four components: median %g, largest %g (%d chains never reached four)\n",
+                median(first, na.rm = TRUE), max(first, na.rm = TRUE), sum(is.na(first))))
+    cat(sprintf("  replications whose co-clustering matrices differ by more than %.1f between starting points: %d of %d\n",
+                thr, sum(diffs > thr, na.rm = TRUE), sum(!is.na(diffs))))
+    for (k in 1:4) {
+      lk <- rs[[1]]$components[[k]]$link
+      cat(sprintf("  true link (%g, %g, %g): P(m = m0) %.3f, posterior means of (a, b) (%.2f, %.2f)\n", lk[["a"]], lk[["b"]],
+                  lk[["m"]], mean(vapply(rs, function(r) r$components[[k]]$P_m_true, 0)),
+                  mean(vapply(rs, function(r) r$components[[k]]$mean_a, 0)),
+                  mean(vapply(rs, function(r) r$components[[k]]$mean_b, 0))))
+    }
+    if (s$kind == "hmm") cat(sprintf("  P(kappa >= 5 | D) %.3f\n", mean(vapply(rs, function(r) r$P_kappa_ge5, 0))))
+  }
+  if (length(all_runs) > 0) cat("\nall settings: ", format_sampler_stats(all_runs), "\n", sep = "")
+  invisible(NULL)
 }

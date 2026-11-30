@@ -124,7 +124,7 @@ rgwishart <- function(adj, delta, D, n_sweeps = 100) {
 }
 
 #' Omega in S_G = {omega_11 = 1} and the auxiliary variable z from a prior draw K ~ Wis_G(delta, D):
-#' z = k_11, Omega = K / k_11 (parameter expansion, Section 4).
+#' z = k_11, Omega = K / k_11 (parameter expansion, Section 4.2).
 init_omega_constrained <- function(adj, delta, D) {
   K <- rgwishart(adj, delta, D)
   Phi <- phi_from_omega(K / K[1, 1])

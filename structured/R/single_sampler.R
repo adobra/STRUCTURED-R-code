@@ -1,9 +1,9 @@
 # single_sampler.R -- the sampler of a single-component model with an unobserved diagonal (Tables 1-3).
 #
-# One sweep (Section 4 and Section S2.1 of the Supplementary Material):
+# One sweep (Section 4 and Section S4.1 of the Supplementary Material):
 #   1. the parameters of the component given the mean M and the completed matrices X_w (comp_update);
-#   2. the mean: vecp(M) | . ~ N(V Q sum_w vecp(X_w), V), V = (I / tau2 + N Q)^{-1} (Eq. 13);
-#   3. the diagonals: d_w | o_w ~ N(m_D - Q_DD^{-1} Q_DO (o_w - m_O), Q_DD^{-1}) (Eq. 15).
+#   2. the mean: vecp(M) | . ~ N(V Q sum_w vecp(X_w), V), V = (I / tau2 + N Q)^{-1} (Eq. (16));
+#   3. the diagonals: d_w | o_w ~ N(m_D - Q_DD^{-1} Q_DO (o_w - m_O), Q_DD^{-1}) (Eq. (18)).
 
 #' vecp(M) from its Gaussian full conditional given the completed matrices X (p x p x n), the precision
 #' matrix Q of the component(s) and the prior vecp(M) ~ N(0, tau2 I), at inverse temperature beta.
@@ -22,7 +22,7 @@ draw_mean <- function(X, Q, tau2, beta, ix) {
 #'
 #' type: "RO", "FIXED", "FP", "SNIND" or "MVGGM"; adj, adj_ups: graphs of Omega and (SNIND, MVGGM) Upsilon;
 #' m_fixed: the order of FIXED. n_burn burn-in sweeps (proposal scales adapted), then n_save sweeps; the
-#' precision matrix P of the off-diagonal entries (Eq. 14) is averaged over every thin-th sweep, and the
+#' precision matrix P of the off-diagonal entries (Eq. (17)) is averaged over every thin-th sweep, and the
 #' traces of (a, b, m) are kept for every sweep.
 run_single <- function(type, Xobs, adj, adj_ups = adj, m_fixed = NULL, n_burn = 2000, n_save = 4000, thin = 4,
                        tau2 = 10) {
