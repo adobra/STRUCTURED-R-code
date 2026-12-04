@@ -4,7 +4,7 @@
 #   parameters of inst/extdata/settings_tables123.R; 50 replications per setting; in every replication the
 #   N matrices are drawn from SN(M, Omega, Upsilon), their diagonals deleted, and every method is fitted to
 #   the same data with 2,000 burn-in sweeps and 4,000 kept sweeps. Reported: the relative error of the
-#   posterior mean of P (Eq. (17)) and P(m = m0 | D) for STRUCTURED-RO.
+#   posterior mean of P (Eq. (11)) and P(m = m0 | D) for STRUCTURED-RO.
 # Tables 4-5 (mixture and hidden Markov model, Sections 5.5-5.6, run_mixhmm): p = 10, four components with links
 #   (0.5, 0.25, 1), (2, 1, 2), (0, 0.25, 4), (0.5, 4, 7) sharing Omega and M; 20 replications per setting;
 #   chains of 2,000 sweeps (the second half used), from three starting points for the mixture (one component,

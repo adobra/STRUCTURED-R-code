@@ -2,19 +2,24 @@
 #
 # One sweep (Section 4 and Section S4.1 of the Supplementary Material):
 #   1. the parameters of the component given the mean M and the completed matrices X_w (comp_update);
-#   2. the mean: vecp(M) | . ~ N(V Q sum_w vecp(X_w), V), V = (I / tau2 + N Q)^{-1} (Eq. (16));
-#   3. the diagonals: d_w | o_w ~ N(m_D - Q_DD^{-1} Q_DO (o_w - m_O), Q_DD^{-1}) (Eq. (18)).
+#   2. the mean: the off-diagonal part mu_O of vecp(M), with the diagonal of M fixed at zero,
+#      mu_O | . ~ N(V (Q sum_w vecp(X_w))_O, V), V = (I / tau2 + N Q_OO)^{-1} (Eq. (13));
+#   3. the diagonals: d_w | o_w ~ N(-Q_DD^{-1} Q_DO (o_w - mu_O), Q_DD^{-1}) (Eq. (14)).
 
-#' vecp(M) from its Gaussian full conditional given the completed matrices X (p x p x n), the precision
-#' matrix Q of the component(s) and the prior vecp(M) ~ N(0, tau2 I), at inverse temperature beta.
+#' The off-diagonal part mu_O of vecp(M) from its Gaussian full conditional given the completed matrices X
+#' (p x p x n), the precision matrix Q of the component and the prior mu_O ~ N(0, tau2 I), at inverse
+#' temperature beta (Eq. (13) of the main article). The diagonal of M is fixed at zero: it does not enter the
+#' likelihood of the observed off-diagonal elements, and its posterior would equal its prior (Section 4.4).
 draw_mean <- function(X, Q, tau2, beta, ix) {
   n <- dim(X)[3]
-  q <- nrow(Q)
-  prec <- beta * n * Q
+  o <- ix$opos
+  q <- length(o)
+  prec <- beta * n * Q[o, o]
   diag(prec) <- diag(prec) + 1 / tau2
-  rhs <- if (n > 0) beta * Q %*% rowSums(vecp(X, ix)) else numeric(q)
+  rhs <- if (n > 0) (beta * Q %*% rowSums(vecp(X, ix)))[o] else numeric(q)
   Rc <- chol(prec)
-  v <- backsolve(Rc, forwardsolve(t(Rc), rhs) + rnorm(q))
+  v <- numeric(length(ix$I))
+  v[o] <- backsolve(Rc, forwardsolve(t(Rc), rhs) + rnorm(q))
   unvecp(v, ix)
 }
 
@@ -22,7 +27,7 @@ draw_mean <- function(X, Q, tau2, beta, ix) {
 #'
 #' type: "RO", "FIXED", "FP", "SNIND" or "MVGGM"; adj, adj_ups: graphs of Omega and (SNIND, MVGGM) Upsilon;
 #' m_fixed: the order of FIXED. n_burn burn-in sweeps (proposal scales adapted), then n_save sweeps; the
-#' precision matrix P of the off-diagonal entries (Eq. (17)) is averaged over every thin-th sweep, and the
+#' precision matrix P of the off-diagonal elements (Eq. (11)) is averaged over every thin-th sweep, and the
 #' traces of (a, b, m) are kept for every sweep.
 run_single <- function(type, Xobs, adj, adj_ups = adj, m_fixed = NULL, n_burn = 2000, n_save = 4000, thin = 4,
                        tau2 = 10) {

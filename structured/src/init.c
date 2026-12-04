@@ -127,7 +127,7 @@ SEXP C_dlr_sweep(SEXP Phi, SEXP adj, SEXP lik, SEXP beta, SEXP ll_cur, SEXP z, S
     return out;
 }
 
-/* log m(S) of Eq. (19) and, with want_draw, an exact draw (a, b, m) of the link (Step 5 of Section S4.2). */
+/* log m(S) of Eq. (15) and, with want_draw, an exact draw (a, b, m) of the link (Step 5 of Section S4.2). */
 SEXP C_cluster_logmarg(SEXP lam, SEXP W, SEXP n, SEXP beta, SEXP logpm, SEXP prune, SEXP gx, SEXP gw,
                        SEXP want_draw)
 {

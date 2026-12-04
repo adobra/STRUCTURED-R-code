@@ -119,7 +119,7 @@ check("rho = 0 when m* > m (Corollary 4.1, m = 2)", max(rho_q[ty6$mstar > 2]), 0
 check_true("rho != 0 when m* <= m (Corollary 4.1, m = 2)", min(rho_q[ty6$mstar <= 2]) > 1e-8)
 P6 <- f("poff_from_q")(Q6, ix6)
 rho_p <- abs(P6[cbind(ov6$u, ov6$v)]) / sqrt(diag(P6)[ov6$u] * diag(P6)[ov6$v])
-check("|rho_obs| from the Schur complement (Eq. (17))", f("abs_rho_obs")(Om6, Ups6, 2, f("obs_index")(adj6)), rho_p)
+check("|rho_obs| from the Schur complement (Eq. (11))", f("abs_rho_obs")(Om6, Ups6, 2, f("obs_index")(adj6)), rho_p)
 D6 <- ty6$mstar >= 1e6
 check("rho_obs = 0 for m* = Inf across components", max(rho_p[D6 & !ty6$same]), 0, tol = 1e-10)
 # fixed, well-conditioned matrices for the condition of Proposition 4.2 (eigenvalues of H far from the tolerance)

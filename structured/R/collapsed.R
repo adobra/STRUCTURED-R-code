@@ -5,9 +5,9 @@
 # Omega (z Omega ~ Wis_G(3, I), omega_11 = 1) and the mean M (vecp(M) ~ N(0, tau2 I)). Given its
 # component c_w = l, X_w ~ SN(M, Omega, Upsilon_l) with Upsilon_l = a_l I + b_l Omega^{m_l}, a_l, b_l ~ Exp(1)
 # and p(m_l) proportional to rho^{m_l} on {1, ..., p - 1}. The links (a_l, b_l, m_l) are integrated out
-# numerically (C routine C_cluster_logmarg, Eq. (19)), the weights or transition probabilities analytically:
-#   mixture  mixture of finite mixtures (Eq. (14)), K ~ Poisson(1) | K >= 1, weights ~ Dir(1, ..., 1);
-#   hmm      Eq. (22), K ~ Poisson(1) | K >= 1, rows of the transition matrix ~ Dir(1 + kappa 1{k = l}),
+# numerically (C routine C_cluster_logmarg, Eq. (15)), the weights or transition probabilities analytically:
+#   mixture  mixture of finite mixtures (Eq. (10)), K ~ Poisson(1) | K >= 1, weights ~ Dir(1, ..., 1);
+#   hmm      Eq. (17), K ~ Poisson(1) | K >= 1, rows of the transition matrix ~ Dir(1 + kappa 1{k = l}),
 #            kappa uniform on {0, 1, 2, 5, 10}.
 #
 # The state of a chain is an environment `st` with the partition c (labels 1, ..., K+ in order of first
@@ -22,7 +22,7 @@
 #   Step 4. moves on Omega with the links integrated out (spread, scale, joint random walk);
 #   Step 5. the links given the partition, drawn exactly by rejection sampling (C routine);
 #   Step 6. Omega and z given the links (DLR sweep) and three joint rescalings of (Omega, a_l, b_l);
-#   Step 7. the shared mean M (Eq. (15));  Step 8. the diagonals (Eq. (18)).
+#   Step 7. the shared mean M (Eq. (12));  Step 8. the diagonals (Eq. (14)).
 # Steps 1-4 integrate the links out and Step 5 draws them from their conditional distribution, so the sweep is
 # a partially collapsed Gibbs sampler (van Dyk and Park, 2008).
 
@@ -54,7 +54,7 @@ log_prior_mixture <- function(c, alpha = 1) {
   logsumexp(log_pK(K) + lgamma(K + 1) - lgamma(K - Kp + 1) + lgamma(K * alpha) - lgamma(N + K * alpha) + s)
 }
 
-#' log p(c | kappa) for the hidden Markov model (Eq. (22)).
+#' log p(c | kappa) for the hidden Markov model (Eq. (17)).
 log_prior_hmm <- function(c, kappa, alpha = 1) {
   c <- canon(c)
   Kp <- max(c)
@@ -79,7 +79,7 @@ log_prior_partition <- function(st, c) {
 #' Eigen-decomposition of Omega used by m(S).
 spec_omega <- function(Omega) eigen_sym(Omega)
 
-#' log m(S) of Eq. (19) for the weeks idx at the eigen-decomposition sp of Omega; with want_draw, also a draw
+#' log m(S) of Eq. (15) for the weeks idx at the eigen-decomposition sp of Omega; with want_draw, also a draw
 #' of the link (a, b, m) of the component.
 log_marginal <- function(st, sp, idx, want_draw = FALSE) {
   cfg <- st$cfg
@@ -412,20 +412,29 @@ scale_move <- function(st, log_s = log(0.05)) {
 # ---- Steps 7 and 8: the mean and the diagonals -------------------------------------------------------------
 link_q <- function(st, th) q_matrix(st$Omega, th$a * diag(st$cfg$p) + th$b * mat_power(st$Omega, th$m))
 
+#' Gibbs update of the off-diagonal part mu_O of vecp(M) given the completed matrices (Step 7 of Section S4.2;
+#' Eq. (12) of the main article). The diagonal mu_D of M is fixed at zero: the observed off-diagonal elements
+#' have marginal mean mu_O, so mu_D does not enter the observed-data likelihood, and with the independent
+#' N(0, tau2 I) prior its posterior would equal its prior (Section 4.4 of the main article). Fixing it leaves the
+#' posterior of every other quantity unchanged. The full conditional of mu_O has precision
+#' tau2^{-1} I + sum_l n_l Q_{l,OO} and right-hand side sum_l (Q_l sum_{w in l} x_w)_O, with x_w the completed vecp(X_w).
 draw_shared_mean <- function(st) {
   cfg <- st$cfg
   ix <- cfg$ix
-  q <- length(ix$I)
+  o <- ix$opos
+  q <- length(o)
   prec <- diag(q) / cfg$tau2
   rhs <- numeric(q)
   for (l in seq_along(st$theta)) {
     Q <- link_q(st, st$theta[[l]])
     idx <- which(st$c == l)
-    prec <- prec + st$beta * length(idx) * Q
-    rhs <- rhs + st$beta * as.vector(Q %*% rowSums(vecp(st$X[, , idx, drop = FALSE], ix)))
+    prec <- prec + st$beta * length(idx) * Q[o, o]
+    rhs <- rhs + st$beta * as.vector(Q %*% rowSums(vecp(st$X[, , idx, drop = FALSE], ix)))[o]
   }
   Rc <- chol(prec)
-  st$M <- unvecp(backsolve(Rc, forwardsolve(t(Rc), rhs) + rnorm(q)), ix)
+  v <- numeric(length(ix$I))
+  v[o] <- backsolve(Rc, forwardsolve(t(Rc), rhs) + rnorm(q))
+  st$M <- unvecp(v, ix)
 }
 
 diag_step <- function(st, Xobs) {

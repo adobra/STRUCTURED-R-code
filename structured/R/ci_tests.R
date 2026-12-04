@@ -6,7 +6,7 @@
 # elements of the completed sociomatrix is rho = -Q_l[(ij),(gh)] / sqrt(Q_l[(ij),(ij)] Q_l[(gh),(gh)]), with
 # Q_l = D'(Omega x Upsilon_l)D and Q_l[(ij),(gh)] = Omega_ig Upsilon_jh + Omega_ih Upsilon_jg + Omega_jg Upsilon_ih
 # + Omega_jh Upsilon_ig (Proposition 3.4(a)). It is zero for every value of the parameters unless the order m_l
-# is at least m*({i,j}, {g,h}) of Eq. (7) (Corollary 4.1). For the structurally dependent pairs we test
+# is at least m*({i,j}, {g,h}) of Eq. (4) (Corollary 4.1). For the structurally dependent pairs we test
 # H0: |rho| <= eps against H1: |rho| > eps (eps = 0.1). The Bayes factor is the ratio of the posterior odds,
 # estimated from the posterior draws (when no draw falls in H0, one of the R draws is counted in H0, so that the
 # odds are R - 1, a conservative value), to the prior odds, estimated from exact draws from the prior for each
@@ -18,7 +18,7 @@
 # on the edges (Atay-Kayis and Massam, 2005). Omega = K / k_11 (Section 4.2).
 #
 # Given only the other observed overlaps, the precision matrix of the overlaps of a week in component l is
-# P_l = Q_l,OO - Q_l,OD Q_l,DD^{-1} Q_l,DO (Eq. (17)), and the same test applied to
+# P_l = Q_l,OO - Q_l,OD Q_l,DD^{-1} Q_l,DO (Eq. (11)), and the same test applied to
 # rho_obs = -P_l[a,b] / sqrt(P_l[a,a] P_l[b,b]) gives Table S2. P_l keeps structural zeros: Q_l,DD = Omega o
 # Upsilon_l is block diagonal over the connected components of G, and an overlap between individuals of two
 # components has a zero row in Q_l,OD, so P_l[a,b] = 0 for every order when m* = Inf and the four individuals
@@ -63,7 +63,7 @@ graph_distances <- function(adj) {
   d
 }
 
-#' For the pairs of overlaps sel: m* of Eq. (7) (INF_DIST if infinite), whether the two overlaps share an
+#' For the pairs of overlaps sel: m* of Eq. (4) (INF_DIST if infinite), whether the two overlaps share an
 #' individual, and whether their four individuals belong to one connected component of the graph.
 pair_types <- function(dG, ov, sel = seq_along(ov$u)) {
   a <- ov$I[ov$u[sel]]; b <- ov$J[ov$u[sel]]; g <- ov$I[ov$v[sel]]; h <- ov$J[ov$v[sel]]

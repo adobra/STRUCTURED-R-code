@@ -7,18 +7,20 @@ The R package `structured` reproduces the numerical results of the manuscript
 |---|---|---|---|
 | Tables 1–3: single-component simulations (STRUCTURED-RO, FIXED, STRUCTURED-FP, SN-IND, MVGGM) | 5.2–5.4 | `run_tables123()`, `tables123()` | `run_tables123.R` |
 | Tables 4–5: mixture and hidden Markov model simulations, and the numbers quoted in the text | 5.5–5.6 | `run_mixhmm()`, `tables45()`, `summary45()` | `run_mixhmm.R` |
-| The six fitted models: convergence statistics (split R-hat, co-clustering differences between chains, effective sample sizes), the two posterior modes under G_crime, the tempering ladders | 6.1, S4.2 | `run_application()`, `summarize_application()`, `crime_modes()` | `run_application.R` |
-| Table 6, Figures 2 and 3, point estimates of the partitions, posterior of the orders | 6.1–6.2 | `table_application()`, `figure_convergence()`, `figure_cocluster()` | `run_application.R`, `analyze_application.R` |
+| The six fitted models: convergence statistics (split R-hat, co-clustering differences between chains, effective sample sizes), the two posterior modes under G_crime, the tempering ladders | 6.1 | `run_application()`, `summarize_application()`, `crime_modes()` | `run_application.R` |
+| Table 6 (including the posterior medians of a_l/b_l), Figures 2 and 3, point estimates of the partitions, posterior of the orders | 6.1–6.2 | `table_application()`, `figure_convergence()`, `figure_cocluster()` | `run_application.R`, `analyze_application.R` |
 | Table 7: Bayesian tests of conditional independence between overlaps, and the numbers quoted around it | 6.2 | `ci_tests()` | `analyze_application.R` |
-| The condition of Proposition 4.2 at the posterior mean and at posterior draws of Omega | 4.2 | `offdiag_identification_check()` | `analyze_application.R` |
+| The condition of Proposition 4.2 at the posterior mean and at posterior draws of Omega | 6 | `offdiag_identification_check()` | `analyze_application.R` |
 | Table S2: the tests given the observed overlaps only | S6 | `ci_observed_tests()` | `analyze_application.R` |
-| The exact draw of the links (acceptance rate, bound exceedances) and the share of the orders whose mode search for m(S) needed the fallback search, in the simulations of Section 5 and in the chains of Section 6 | S4.2 | `summary45()`, `application_progress()` | `run_mixhmm.R`, `analyze_application.R` |
+| The exact draw of the links (acceptance rate, bound exceedances) and the share of the orders whose mode search for m(S) needed the fallback search, in the simulations of Section 5 and in the chains of Section 6 (diagnostics not reported in the article) | S4.2 | `summary45()`, `application_progress()` | `run_mixhmm.R`, `analyze_application.R` |
 
 `analyze_application()` produces every result of Section 6 and of Section S6 from the finished chains.
 While the chains of Section 6 run, `application_progress("results_application")` reports, from their checkpoints,
 the progress and the health of every chain: sweeps done, seconds per sweep and hours left, the acceptance rate and
 the bound exceedances of the exact link draw, the share of the fallback mode search for m(S), the swap rates of the
 tempering ladder and the number of components over the last 200 sweeps.
+
+The diagonal of the shared mean M is fixed at zero in both samplers (Section 4.4 of the manuscript): it does not enter the likelihood of the observed off-diagonal elements, and sampling it would only add a parameter whose posterior equals its prior.
 
 The model logic, the order of the moves and the summaries are written in R, with comments that refer to the
 equations and sections of the manuscript and of the Supplementary Material (Section S4.1: the samplers of the
@@ -28,9 +30,9 @@ sweep are written in C:
 
 | C file | What it computes |
 |---|---|
-| `src/linalg.c` | the precision matrix Q of vecp(X), the spectral log-likelihood of the symmetric matrix-variate normal law (Eqs. (12)–(13)), eigen-decompositions (LAPACK) |
+| `src/linalg.c` | the precision matrix Q of vecp(X), the spectral log-likelihood of the symmetric matrix-variate normal law (Eqs. (8)–(9)), eigen-decompositions (LAPACK) |
 | `src/gwishart.c` | the Cholesky completion and one sweep of the Metropolis–Hastings algorithm of Dobra, Lenkoski and Rodriguez (2011) for G-Wishart matrices, with the likelihoods of the five models |
-| `src/marginal.c` | the marginal likelihood m(S) of a component with its link integrated out (Eq. (19)), and the exact draw of the link by rejection sampling (Step 5 of Section S4.2) |
+| `src/marginal.c` | the marginal likelihood m(S) of a component with its link integrated out (Eq. (15)), and the exact draw of the link by rejection sampling (Step 5 of Section S4.2) |
 | `src/init.c` | the `.Call` interface |
 
 ## Installation
@@ -90,7 +92,7 @@ on one core (less with several cores).
 
 | Path | Contents |
 |---|---|
-| `structured/R/sn.R` | the symmetric matrix-variate normal law: vecp, Q, P (Eq. (17)), the diagonal given the off-diagonal entries (Eq. (18)), simulation |
+| `structured/R/sn.R` | the symmetric matrix-variate normal law: vecp, Q, P (Eq. (11)), the diagonal given the off-diagonal entries (Eq. (14)), simulation |
 | `structured/R/gwishart.R` | G-Wishart prior draws, the Cholesky parameterization, the interface to the DLR sweep |
 | `structured/R/components.R` | the single-component models and their moves (Section S4.1) |
 | `structured/R/single_sampler.R` | the sampler of Tables 1–3 (component, mean, diagonals) |

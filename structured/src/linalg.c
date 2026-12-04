@@ -5,8 +5,8 @@
  *   R = X - M, q = p(p+1)/2, Q = D_p'(Omega x Upsilon) D_p.
  *
  * When Omega = U diag(lam) U' and Upsilon = U diag(eta) U' share the eigenvectors U,
- *   log det Q = sum_{i<=j} log(lam_i eta_j + lam_j eta_i) - p log 2              (Prop. 3.2(a), Eq. (13))
- *   tr[Omega R Upsilon R] = sum_{i,j} lam_i eta_j y_ij^2,  Y = U' R U                (Eq. (12))
+ *   log det Q = sum_{i<=j} log(lam_i eta_j + lam_j eta_i) - p log 2              (Prop. 3.2(a), Eq. (9))
+ *   tr[Omega R Upsilon R] = sum_{i,j} lam_i eta_j y_ij^2,  Y = U' R U                (Eq. (8))
  * so the log-likelihood of n matrices depends on them only through W = sum_w Y_w o Y_w.
  */
 #include <stdlib.h>

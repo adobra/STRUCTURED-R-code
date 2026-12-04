@@ -1,12 +1,12 @@
 /*
- * marginal.c -- the marginal likelihood of a component with its link integrated out (Eq. (19)):
+ * marginal.c -- the marginal likelihood of a component with its link integrated out (Eq. (15)):
  *
  *   m(S) = sum_{m=1}^{p-1} p(m) int_0^Inf int_0^Inf prod_{w in S} SN(X_w; M, Omega, a I + b Omega^m)^beta
  *                                             exp(-a) exp(-b) da db,
  *
  * with a, b ~ Exp(1), p(m) proportional to rho^m, and beta the inverse temperature (parallel tempering).
  * Given Omega = U diag(lam) U', the integrand depends on the matrices of S only through
- * W = sum_w (U'R_w U) o (U'R_w U) (Eq. (12)), so one evaluation costs O(p^2).
+ * W = sum_w (U'R_w U) o (U'R_w U) (Eq. (8)), so one evaluation costs O(p^2).
  *
  * Numerical integration ("Computing m(S)" in Section S4.2 of the Supplementary Material), in (u, v) = (log a, log b):
  *   1. evaluate the integrand on a coarse 7 x 11 grid, u in [-9, 3], v in [-5, 5], for every order m;
